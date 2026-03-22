@@ -1,9 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { TagSelector } from "./TagSelector";
+import { useState, useEffect } from "react";
 
-export function AddLinkDialog({
+interface Tag {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export default function AddLinkDialog({
   open,
   onClose,
   onAdded,
@@ -13,9 +18,18 @@ export function AddLinkDialog({
   onAdded: () => void;
 }) {
   const [url, setUrl] = useState("");
-  const [tagIds, setTagIds] = useState<string[]>([]);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (open) {
+      fetch("/api/tags")
+        .then((r) => r.json())
+        .then((d) => setTags(d.tags || []));
+    }
+  }, [open]);
 
   if (!open) return null;
 
@@ -28,76 +42,110 @@ export function AddLinkDialog({
       const res = await fetch("/api/links", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url, tagIds }),
+        body: JSON.stringify({ url, tagIds: selectedTags }),
       });
 
-      if (res.ok) {
-        setUrl("");
-        setTagIds([]);
-        onAdded();
-        onClose();
-      } else {
+      if (!res.ok) {
         const data = await res.json();
         setError(data.error || "Failed to add link");
+        return;
       }
+
+      setUrl("");
+      setSelectedTags([]);
+      onAdded();
+      onClose();
     } catch {
-      setError("Network error");
+      setError("Failed to add link");
     } finally {
       setLoading(false);
     }
   }
 
+  function toggleTag(tagId: string) {
+    setSelectedTags((prev) =>
+      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
+    );
+  }
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold">Add Link</h2>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center"
+      style={{ background: "rgba(0,0,0,0.5)" }}
+      onClick={onClose}
+    >
+      <div
+        className="rounded-xl p-6 w-full max-w-md shadow-xl"
+        style={{ background: "var(--bg)", border: "1px solid var(--border)" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 className="text-lg font-semibold mb-4">Add Link</h2>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              URL
-            </label>
-            <input
-              type="url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://..."
-              required
-              className="w-full px-3 py-2 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-            />
-          </div>
+        <form onSubmit={handleSubmit}>
+          <input
+            type="url"
+            placeholder="https://..."
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            required
+            className="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+            style={{
+              background: "var(--bg-secondary)",
+              borderColor: "var(--border)",
+              color: "var(--text)",
+            }}
+            autoFocus
+          />
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Tags
-            </label>
-            <TagSelector selectedTagIds={tagIds} onChange={setTagIds} />
-          </div>
+          {tags.length > 0 && (
+            <div className="mt-3">
+              <p className="text-xs mb-2" style={{ color: "var(--text-secondary)" }}>
+                Tags (optional)
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {tags.map((tag) => (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    onClick={() => toggleTag(tag.id)}
+                    className="px-2.5 py-1 rounded-full text-xs font-medium transition-opacity"
+                    style={{
+                      background: selectedTags.includes(tag.id)
+                        ? tag.color
+                        : `${tag.color}20`,
+                      color: selectedTags.includes(tag.id)
+                        ? "white"
+                        : tag.color,
+                      border: `1px solid ${tag.color}60`,
+                    }}
+                  >
+                    {tag.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
-          {error && <p className="text-sm text-red-500">{error}</p>}
+          {error && (
+            <p className="text-xs mt-2" style={{ color: "var(--danger)" }}>
+              {error}
+            </p>
+          )}
 
-          <div className="flex gap-3 justify-end">
+          <div className="flex gap-2 mt-4 justify-end">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800"
+              className="px-4 py-2 rounded-lg text-sm"
+              style={{ color: "var(--text-secondary)" }}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 text-sm bg-primary text-white rounded-lg hover:bg-primary-hover disabled:opacity-50"
+              className="px-4 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-50"
+              style={{ background: "var(--primary)" }}
             >
               {loading ? "Adding..." : "Add Link"}
             </button>

@@ -16,11 +16,12 @@ export async function PUT(
   const { id } = await params;
   const { tagIds } = await req.json();
 
-  // Verify link belongs to user
+  // Verify link ownership
   const [link] = await db
-    .select({ id: links.id })
+    .select()
     .from(links)
-    .where(and(eq(links.id, id), eq(links.userId, session.user.id)));
+    .where(and(eq(links.id, id), eq(links.userId, session.user.id)))
+    .limit(1);
 
   if (!link) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });

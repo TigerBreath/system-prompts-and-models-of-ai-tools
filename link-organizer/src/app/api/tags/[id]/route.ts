@@ -14,11 +14,14 @@ export async function PATCH(
   }
 
   const { id } = await params;
-  const body = await req.json();
+  const { name, color } = await req.json();
 
   const [updated] = await db
     .update(tags)
-    .set(body)
+    .set({
+      ...(name !== undefined ? { name: name.trim() } : {}),
+      ...(color !== undefined ? { color } : {}),
+    })
     .where(and(eq(tags.id, id), eq(tags.userId, session.user.id)))
     .returning();
 
@@ -26,7 +29,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  return NextResponse.json(updated);
+  return NextResponse.json({ tag: updated });
 }
 
 export async function DELETE(

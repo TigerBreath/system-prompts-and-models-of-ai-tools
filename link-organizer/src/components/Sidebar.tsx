@@ -1,72 +1,121 @@
 "use client";
 
+import { useSession, signOut } from "next-auth/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSession, signOut } from "next-auth/react";
-import { SyncButton } from "./SyncButton";
+import { useEffect, useState } from "react";
+import SyncButton from "./SyncButton";
 
-const navItems = [
-  { href: "/", label: "Dashboard", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
-  { href: "/links", label: "All Links", icon: "M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" },
-  { href: "/tags", label: "Tags", icon: "M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" },
-];
+interface Tag {
+  id: string;
+  name: string;
+  color: string;
+  linkCount: number;
+}
 
-export function Sidebar() {
-  const pathname = usePathname();
+export default function Sidebar() {
   const { data: session } = useSession();
+  const pathname = usePathname();
+  const [tags, setTags] = useState<Tag[]>([]);
+
+  useEffect(() => {
+    if (session) {
+      fetch("/api/tags")
+        .then((r) => r.json())
+        .then((d) => setTags(d.tags || []));
+    }
+  }, [session]);
+
+  if (!session) return null;
+
+  const navItems = [
+    { href: "/", label: "Dashboard", icon: "~" },
+    { href: "/links", label: "All Links", icon: "#" },
+    { href: "/tags", label: "Manage Tags", icon: "@" },
+  ];
 
   return (
-    <aside className="w-64 border-r border-border bg-surface flex flex-col h-full">
-      <div className="p-4 border-b border-border">
-        <h1 className="text-lg font-bold text-primary">Link Organizer</h1>
+    <aside
+      className="w-64 h-screen flex flex-col border-r"
+      style={{ background: "var(--bg-secondary)", borderColor: "var(--border)" }}
+    >
+      <div className="p-4 border-b" style={{ borderColor: "var(--border)" }}>
+        <h1 className="text-lg font-bold" style={{ color: "var(--primary)" }}>
+          Link Organizer
+        </h1>
       </div>
 
-      <nav className="flex-1 p-3 space-y-1">
-        {navItems.map((item) => {
-          const isActive = pathname === item.href;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
-                isActive
-                  ? "bg-primary text-white"
-                  : "text-gray-700 hover:bg-surface-hover"
-              }`}
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={item.icon} />
-              </svg>
-              {item.label}
-            </Link>
-          );
-        })}
+      <nav className="flex-1 p-3 space-y-1 overflow-auto">
+        {navItems.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors"
+            style={{
+              background:
+                pathname === item.href ? "var(--bg-tertiary)" : "transparent",
+              color:
+                pathname === item.href ? "var(--text)" : "var(--text-secondary)",
+            }}
+          >
+            <span className="w-5 text-center font-mono">{item.icon}</span>
+            {item.label}
+          </Link>
+        ))}
 
-        <div className="pt-3">
-          <SyncButton />
-        </div>
+        {tags.length > 0 && (
+          <div className="pt-4">
+            <p
+              className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              Tags
+            </p>
+            {tags.map((tag) => (
+              <Link
+                key={tag.id}
+                href={`/links?tag=${tag.id}`}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                <span
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{ background: tag.color }}
+                />
+                {tag.name}
+                <span className="ml-auto text-xs opacity-60">
+                  {tag.linkCount}
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
       </nav>
 
-      <div className="p-4 border-t border-border">
-        <div className="flex items-center gap-3 mb-3">
-          {session?.user?.image && (
+      <div
+        className="p-3 border-t space-y-2"
+        style={{ borderColor: "var(--border)" }}
+      >
+        <SyncButton />
+        <div className="flex items-center gap-2 px-2">
+          {session.user?.image && (
             <img
               src={session.user.image}
               alt=""
-              className="w-8 h-8 rounded-full"
+              className="w-7 h-7 rounded-full"
             />
           )}
-          <div className="min-w-0">
-            <p className="text-sm font-medium truncate">{session?.user?.name}</p>
-            <p className="text-xs text-muted truncate">{session?.user?.email}</p>
-          </div>
+          <span className="text-sm truncate flex-1" style={{ color: "var(--text-secondary)" }}>
+            {session.user?.name}
+          </span>
+          <button
+            onClick={() => signOut()}
+            className="text-xs px-2 py-1 rounded"
+            style={{ color: "var(--danger)" }}
+          >
+            Sign out
+          </button>
         </div>
-        <button
-          onClick={() => signOut()}
-          className="w-full text-left text-sm text-muted hover:text-gray-900 transition-colors"
-        >
-          Sign out
-        </button>
       </div>
     </aside>
   );

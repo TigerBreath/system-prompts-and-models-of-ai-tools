@@ -55,3 +55,8 @@ export const linkTags = pgTable(
   },
   (table) => [primaryKey({ columns: [table.linkId, table.tagId] })]
 );
+
+export type User = typeof users.$inferSelect;
+export type Link = typeof links.$inferSelect;
+export type Tag = typeof tags.$inferSelect;
+export type LinkTag = typeof linkTags.$inferSelect;

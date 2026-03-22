@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { TagBadge } from "./TagBadge";
+import { useEffect, useState } from "react";
 
 interface Tag {
   id: string;
@@ -9,67 +8,68 @@ interface Tag {
   color: string;
 }
 
-export function TagSelector({
-  selectedTagIds,
-  onChange,
+export default function TagSelector({
+  linkId,
+  currentTags,
+  onUpdate,
 }: {
-  selectedTagIds: string[];
-  onChange: (tagIds: string[]) => void;
+  linkId: string;
+  currentTags: Tag[];
+  onUpdate: () => void;
 }) {
-  const [tags, setTags] = useState<Tag[]>([]);
-  const [open, setOpen] = useState(false);
+  const [allTags, setAllTags] = useState<Tag[]>([]);
+  const [selected, setSelected] = useState<string[]>(
+    currentTags.map((t) => t.id)
+  );
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     fetch("/api/tags")
       .then((r) => r.json())
-      .then(setTags);
+      .then((d) => setAllTags(d.tags || []));
   }, []);
 
-  const selectedTags = tags.filter((t) => selectedTagIds.includes(t.id));
-  const availableTags = tags.filter((t) => !selectedTagIds.includes(t.id));
+  useEffect(() => {
+    setSelected(currentTags.map((t) => t.id));
+  }, [currentTags]);
+
+  async function save(newSelected: string[]) {
+    setSaving(true);
+    await fetch(`/api/links/${linkId}/tags`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tagIds: newSelected }),
+    });
+    setSaving(false);
+    onUpdate();
+  }
+
+  function toggle(tagId: string) {
+    const newSelected = selected.includes(tagId)
+      ? selected.filter((id) => id !== tagId)
+      : [...selected, tagId];
+    setSelected(newSelected);
+    save(newSelected);
+  }
 
   return (
-    <div className="relative">
-      <div className="flex flex-wrap gap-1 min-h-[36px] p-2 border border-border rounded-lg bg-white">
-        {selectedTags.map((tag) => (
-          <TagBadge
-            key={tag.id}
-            tag={tag}
-            onRemove={() =>
-              onChange(selectedTagIds.filter((id) => id !== tag.id))
-            }
-          />
-        ))}
+    <div className="flex flex-wrap gap-1.5">
+      {allTags.map((tag) => (
         <button
-          type="button"
-          onClick={() => setOpen(!open)}
-          className="text-xs text-muted hover:text-gray-700 px-1"
+          key={tag.id}
+          onClick={() => toggle(tag.id)}
+          disabled={saving}
+          className="px-2.5 py-1 rounded-full text-xs font-medium transition-all"
+          style={{
+            background: selected.includes(tag.id) ? tag.color : `${tag.color}20`,
+            color: selected.includes(tag.id) ? "white" : tag.color,
+            border: `1px solid ${tag.color}60`,
+            opacity: saving ? 0.5 : 1,
+          }}
         >
-          + Add tag
+          {tag.name}
         </button>
-      </div>
-
-      {open && availableTags.length > 0 && (
-        <div className="absolute z-10 mt-1 w-full bg-white border border-border rounded-lg shadow-lg max-h-40 overflow-y-auto">
-          {availableTags.map((tag) => (
-            <button
-              key={tag.id}
-              type="button"
-              onClick={() => {
-                onChange([...selectedTagIds, tag.id]);
-                setOpen(false);
-              }}
-              className="w-full text-left px-3 py-2 text-sm hover:bg-surface-hover flex items-center gap-2"
-            >
-              <span
-                className="w-3 h-3 rounded-full"
-                style={{ backgroundColor: tag.color }}
-              />
-              {tag.name}
-            </button>
-          ))}
-        </div>
-      )}
+      ))}
     </div>
   );
 }

@@ -1,13 +1,6 @@
 import ogs from "open-graph-scraper";
 
-interface LinkMetadata {
-  title?: string;
-  description?: string;
-  imageUrl?: string;
-  siteName?: string;
-}
-
-export async function fetchMetadata(url: string): Promise<LinkMetadata> {
+export async function fetchMetadata(url: string) {
   try {
     const { result } = await ogs({
       url,
@@ -21,21 +14,22 @@ export async function fetchMetadata(url: string): Promise<LinkMetadata> {
     });
 
     return {
-      title: result.ogTitle || result.twitterTitle || result.dcTitle,
+      title: result.ogTitle || result.twitterTitle || result.dcTitle || undefined,
       description:
         result.ogDescription ||
         result.twitterDescription ||
-        result.dcDescription,
+        result.dcDescription ||
+        undefined,
       imageUrl:
         result.ogImage?.[0]?.url || result.twitterImage?.[0]?.url || undefined,
       siteName: result.ogSiteName || new URL(url).hostname,
     };
   } catch {
-    // If metadata fetch fails, return basic info from URL
-    try {
-      return { siteName: new URL(url).hostname };
-    } catch {
-      return {};
-    }
+    return {
+      title: undefined,
+      description: undefined,
+      imageUrl: undefined,
+      siteName: new URL(url).hostname,
+    };
   }
 }

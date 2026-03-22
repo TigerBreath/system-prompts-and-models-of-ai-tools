@@ -1,36 +1,38 @@
 "use client";
 
-interface Tag {
-  id: string;
-  name: string;
-  color: string;
+interface TagBadgeProps {
+  tag: { id: string; name: string; color: string };
+  onClick?: () => void;
+  removable?: boolean;
+  onRemove?: () => void;
 }
 
-export function TagBadge({
+export default function TagBadge({
   tag,
   onClick,
+  removable,
   onRemove,
-}: {
-  tag: Tag;
-  onClick?: () => void;
-  onRemove?: () => void;
-}) {
+}: TagBadgeProps) {
   return (
     <span
-      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer transition-opacity hover:opacity-80"
-      style={{ backgroundColor: tag.color + "20", color: tag.color }}
+      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer"
+      style={{
+        background: `${tag.color}20`,
+        color: tag.color,
+        border: `1px solid ${tag.color}40`,
+      }}
       onClick={onClick}
     >
       {tag.name}
-      {onRemove && (
+      {removable && (
         <button
           onClick={(e) => {
             e.stopPropagation();
-            onRemove();
+            onRemove?.();
           }}
-          className="hover:opacity-100 opacity-60"
+          className="ml-0.5 hover:opacity-70"
         >
-          &times;
+          x
         </button>
       )}
     </span>

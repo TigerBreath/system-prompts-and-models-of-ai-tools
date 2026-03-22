@@ -1,8 +1,8 @@
 "use client";
 
-import { TagBadge } from "./TagBadge";
+import TagBadge from "./TagBadge";
 
-interface Tag {
+interface LinkTag {
   id: string;
   name: string;
   color: string;
@@ -15,11 +15,11 @@ interface LinkData {
   description: string | null;
   imageUrl: string | null;
   siteName: string | null;
-  tags: Tag[];
+  tags: LinkTag[];
   createdAt: string;
 }
 
-export function LinkCard({
+export default function LinkCard({
   link,
   onTagClick,
   onDelete,
@@ -28,17 +28,19 @@ export function LinkCard({
   onTagClick?: (tagId: string) => void;
   onDelete?: (id: string) => void;
 }) {
-  const displayTitle = link.title || link.url;
-  const hostname = (() => {
+  const domain = (() => {
     try {
-      return new URL(link.url).hostname;
+      return new URL(link.url).hostname.replace("www.", "");
     } catch {
       return link.siteName || "";
     }
   })();
 
   return (
-    <div className="border border-border rounded-lg overflow-hidden hover:shadow-md transition-shadow bg-white group">
+    <div
+      className="rounded-xl border overflow-hidden transition-shadow hover:shadow-lg"
+      style={{ background: "var(--bg-secondary)", borderColor: "var(--border)" }}
+    >
       {link.imageUrl && (
         <a href={link.url} target="_blank" rel="noopener noreferrer">
           <img
@@ -51,36 +53,56 @@ export function LinkCard({
           />
         </a>
       )}
+
       <div className="p-4">
         <div className="flex items-start justify-between gap-2">
           <a
             href={link.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm font-semibold text-gray-900 hover:text-primary line-clamp-2 flex-1"
+            className="font-semibold text-sm leading-tight hover:underline line-clamp-2"
+            style={{ color: "var(--text)" }}
           >
-            {displayTitle}
+            {link.title || link.url}
           </a>
           {onDelete && (
             <button
               onClick={() => onDelete(link.id)}
-              className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition-all shrink-0"
+              className="text-xs shrink-0 px-1.5 py-0.5 rounded hover:bg-red-100"
+              style={{ color: "var(--danger)" }}
               title="Delete link"
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
+              x
             </button>
           )}
         </div>
-        <p className="text-xs text-muted mt-1">{hostname}</p>
+
         {link.description && (
-          <p className="text-sm text-gray-600 mt-2 line-clamp-2">
+          <p
+            className="text-xs mt-1.5 line-clamp-2"
+            style={{ color: "var(--text-secondary)" }}
+          >
             {link.description}
           </p>
         )}
+
+        <div className="flex items-center gap-2 mt-3">
+          <span
+            className="text-xs"
+            style={{ color: "var(--text-secondary)" }}
+          >
+            {domain}
+          </span>
+          <span
+            className="text-xs"
+            style={{ color: "var(--text-secondary)", opacity: 0.5 }}
+          >
+            {new Date(link.createdAt).toLocaleDateString()}
+          </span>
+        </div>
+
         {link.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1 mt-3">
+          <div className="flex flex-wrap gap-1.5 mt-2.5">
             {link.tags.map((tag) => (
               <TagBadge
                 key={tag.id}
@@ -90,9 +112,6 @@ export function LinkCard({
             ))}
           </div>
         )}
-        <p className="text-xs text-gray-400 mt-2">
-          {new Date(link.createdAt).toLocaleDateString()}
-        </p>
       </div>
     </div>
   );
